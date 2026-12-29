@@ -79,7 +79,7 @@ pip install -e .
 Or install directly from GitHub:
 
 ```bash
-pip install "git+https://github.com/inoolonely/iNooJS.git"
+pip install "git+https://github.com/inoolonely/iNooSDK.git"
 ```
 
 ---
