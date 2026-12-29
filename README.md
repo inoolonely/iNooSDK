@@ -5,28 +5,32 @@
 <h1 align="center">iNooJS Fingerprint SDK</h1>
 
 <p align="center">
-  <strong>Zero-dependency, deterministic browser fingerprint generator &amp; runtime injector</strong><br />
-  Đồng bộ đa tầng <strong>HTTP Headers · CDP · JS Runtime</strong> cho Playwright, Patchright và Puppeteer.
+  <strong>Python HTTP &amp; Hardware Fingerprint Generator cho <code>curl_cffi</code></strong><br />
+  Đồng bộ <strong>TLS / HTTP2 (<code>impersonate</code>) · Client Hints (GREASE) · Geo/Timezone/Language · Cookie Jar</strong> — thuần HTTP request, không cần trình duyệt.
 </p>
 
 <p align="center">
-  <img src="https://img.shields.io/badge/node-%3E%3D18.0.0-339933?style=flat-square&logo=node.js&logoColor=white" alt="Node.js >= 18" />
-  <img src="https://img.shields.io/badge/module-ESM-F7DF1E?style=flat-square&logo=javascript&logoColor=black" alt="ESM" />
-  <img src="https://img.shields.io/badge/dependencies-0-blue?style=flat-square" alt="Zero Dependencies" />
+  <img src="https://img.shields.io/badge/python-%3E%3D3.10-3776AB?style=flat-square&logo=python&logoColor=white" alt="Python >= 3.10" />
+  <img src="https://img.shields.io/badge/engine-curl__cffi-009688?style=flat-square" alt="curl_cffi" />
+  <img src="https://img.shields.io/badge/chromium-150--159-4285F4?style=flat-square&logo=googlechrome&logoColor=white" alt="Chromium 150-159" />
   <img src="https://img.shields.io/badge/license-MIT-green?style=flat-square" alt="MIT License" />
-  <img src="https://img.shields.io/badge/CreepJS%20main-4%2F4%20clean-brightgreen?style=flat-square" alt="CreepJS main 4/4 clean" />
-  <img src="https://img.shields.io/badge/Turnstile%20demo-token%206%2F6-brightgreen?style=flat-square" alt="Turnstile demo token 6/6" />
-  <img src="https://img.shields.io/badge/SDK%20tests-all%20passed-brightgreen?style=flat-square" alt="SDK tests all passed" />
 </p>
 
 ---
 
-## Tính năng cốt lõi
+## Tổng quan & Giá trị bổ trợ trên `curl_cffi`
 
-- **Zero-dependency ESM**: Thuần Node.js (`>= 18`), không phụ thuộc thư viện ngoài, có sẵn `index.d.ts`.
-- **Deterministic Seed**: Cùng `seed` tạo ra cùng một hồ sơ phần cứng, GPU/WebGL, màn hình, Client Hints và hệ số nhiễu.
-- **Đồng bộ chéo (Cross-layer)**: Khớp chặt giữa HTTP Headers (`User-Agent`, `Sec-Ch-Ua*`), CDP Emulation và JS `MAIN` world (`document_start`).
-- **23 module bảo vệ**: Chế độ mặc định `preset: "light"` bật 10 module cốt lõi an toàn; `preset: "full"` bật toàn bộ 23 module.
+`curl_cffi` xử lý tốt tầng **TLS / JA3 / JA4 / HTTP2**, nhưng khi chạy đơn lẻ vẫn bị cố định một vài bộ header mặc định (macOS Chrome, không có Edge mới, thiếu đồng bộ quốc gia/thiết bị, luôn chèn header tải trang HTML ngay cả khi gọi API).
+
+**iNooJS Fingerprint SDK** bổ sung lớp sinh và đồng bộ danh tính đầy đủ lên trên `curl_cffi`:
+
+- **Chromium 150–159 + Thuật toán GREASE chuẩn C++**: Tự sinh `User-Agent`, `Sec-Ch-Ua`, thứ tự brand và cặp GREASE theo đúng công thức `GenerateBrandVersionList` của Chromium cho từng major version.
+- **Đa nền tảng nhất quán**: Hỗ trợ `windows` (`chrome` / `edge`) và `android` (`chrome` với `sec-ch-ua-mobile: ?1`, `Linux; Android 10; K`, `model` thiết bị thật).
+- **Tách rõ Navigation vs API `fetch()`**: Chế độ `navigation=True` cho tải trang HTML; chế độ `api=True` tự đặt `Accept: */*`, `Sec-Fetch-Mode: cors`, `Sec-Fetch-Dest: empty` và gỡ bỏ `Upgrade-Insecure-Requests` / `Sec-Fetch-User`.
+- **Geo ↔ Locale ↔ Timezone Sync**: Truyền `country="VN" | "US" | "DE" | "JP" | ...` để tự khớp `Accept-Language` và múi giờ phổ biến nhất (tránh timezone hiếm), hoặc tra cứu 246 vùng từ `regions.json`.
+- **Sticky Identity (`seed` / `identity_key`)**: Cùng một `identity_key` (ví dụ `account_id`) luôn tái tạo chính xác cùng một bộ profile phần cứng, header và `impersonate`.
+- **Quản lý Cookie RFC 6265**: Lưu/nạp `CookieJar` dạng JSON (tương thích Cookie-Editor) hoặc Netscape `cookies.txt`, tự lọc cookie hết hạn và hỗ trợ `warmup()` lấy `Set-Cookie` thật từ server.
+- **Hồ sơ phần cứng đầy đủ**: Sinh sẵn `webglInfo`, `gpuProfile` (WebGPU limits), `screen`/`viewport`, `processors`, `memoryCapacity` và 9 hệ số nhiễu deterministic (`factors`) để dùng cho các payload/telemetry cần thông số thiết bị.
 
 ---
 
@@ -34,17 +38,22 @@
 
 ```text
 iNooJS/
-├─ index.js               # Entry point SDK (core, headers, injector, adapters, logoPath)
-├─ index.d.ts             # TypeScript definitions
-├─ core/
-│  ├─ profile.js          # Sinh profile từ seed & datasets (Windows/Android, Chrome/Edge)
-│  ├─ headers.js          # HTTP Headers (UA, Accept-Language, Sec-Ch-Ua*) & CDP metadata
-│  └─ injector.js         # Đóng gói window.js + runtime Symbol keys thành initScript
-├─ adapters/              # playwright.js · patchright.js · puppeteer.js
-├─ examples/              # Ví dụ chạy mẫu theo từng framework
-├─ test/sdk.test.mjs      # Bộ test tự động (npm test)
-├─ window.js              # Runtime hook engine trong MAIN world (23 modules)
-└─ *.json                 # Datasets: devices, gpus, webglInfos, languages, regions, defaultConfig
+├─ pyproject.toml                  # Cấu hình package (Python >= 3.10, curl_cffi >= 0.10.0)
+├─ LICENSE
+├─ README.md
+├─ icon/
+│  └─ logo.png
+├─ inoojs_fingerprint/
+│  ├─ __init__.py                  # Public API exports
+│  ├─ profile.py                   # PRNG 32-bit, Chromium GREASE, Geo sync, GPU/Screen/Factors
+│  ├─ headers.py                   # build_headers (default / navigation / api / high_entropy) & metadata
+│  ├─ cookies.py                   # save_cookies, load_cookies, apply_cookies, warmup / warmup_async
+│  ├─ client.py                    # create_session, create_async_session, get_session_options, get/post
+│  └─ data/
+│     ├─ devices.json              # Danh sách model Android & cấu hình thiết bị
+│     ├─ gpus.json                 # Tập GPU Desktop & Mobile
+│     ├─ webglInfos.json           # WebGL capability presets
+│     └─ regions.json              # Map Region -> danh sách IANA Timezone (246 vùng)
 ```
 
 ---
@@ -53,227 +62,133 @@ iNooJS/
 
 ```mermaid
 flowchart LR
-    Opts["Options (platform, browser, seed, preset)"] --> Gen["core/profile.js"]
-    Data["JSON Datasets"] --> Gen
-    Gen --> Profile["FingerprintProfile"]
-
-    Profile --> Headers["core/headers.js"]
-    Profile --> Injector["core/injector.js + window.js"]
-
-    Headers --> Adapters["adapters/ (Playwright · Patchright · Puppeteer)"]
-    Injector --> Adapters
-
-    Adapters --> HTTP["Network / CDP (UA, Sec-Ch-Ua*, Locale, TZ, Viewport, Geo)"]
-    Adapters --> JS["JS MAIN world (document_start · 23 modules)"]
-```
-
-- **Browser ↔ OS**: Hỗ trợ `windows` (desktop) / `android` (mobile) kết hợp `chrome` / `edge`. Giá trị ngoài phạm vi tự fallback về `windows` + `chrome`.
-- **Hardware Consistency**: Tự khớp GPU theo nền tảng (`NVIDIA/AMD/Intel` cho Windows; `Qualcomm/ARM` cho Android), đồng bộ `hardwareConcurrency` và giới hạn `deviceMemory <= 8`.
-- **Safe Injection**: `buildInitScript()` tính Symbol keys theo ngày ngay trong trình duyệt để khớp tuyệt đối với [`window.js`](./window.js), có cờ chống inject trùng.
-
----
-
-## Cài đặt & Kiểm thử
-
-```bash
-git clone https://github.com/inoolonely/iNooJS.git
-cd iNooJS
-npm test
-```
-
-Cài thêm framework sử dụng:
-
-```bash
-npm install playwright   # hoặc patchright / puppeteer
+    Opts["Options (platform, browser, country, seed / identity_key)"] --> Profile["profile.py + data/*.json"]
+    Profile --> Payload["FingerprintProfile (UA, Brands, GPU, Screen, TZ, Factors)"]
+    Payload --> Headers["headers.py (Client Hints + Navigation / API CORS)"]
+    Cookies["cookies.py (JSON / cookies.txt + warmup)"] --> Client["client.py (curl_cffi Session / AsyncSession)"]
+    Headers --> Client
+    Payload --> Client
+    Client --> Net["HTTP/2 + TLS (impersonate=chrome150) + Proxies passthrough"]
 ```
 
 ---
 
-## Thống kê kiểm thử
+## Cài đặt
 
-> Số liệu đo thực tế trên Chromium 161 (Patchright), Chrome 159, Edge 151 và Turnstile demo. Không patch giá trị native của trình duyệt.
-
-### Kết quả kiểm thử
-
-| Hạng mục | Phạm vi | Kết quả |
-|---|---|---|
-| SDK tests (`npm test`) | Profile, headers, injector, adapters | Toàn bộ pass (`ALL SDK TESTS PASSED!`) |
-| CreepJS main | 4/4 combo `windows` / `android` × `chrome` / `edge` | `lies=0`, `rejected=0`, `bold=0`, worker `lied=0` |
-| CreepJS subpages | 13 trang × 4 combo = 52 lượt chạy | 0 lỗi runtime; 44/52 sạch hoàn toàn; 8 lượt cảnh báo native/stale ở `math` và `proxy` |
-| Worker subpage | 4/4 combo | `redCount=0` |
-| Binary thật | PW Chromium 151/156, Chrome 159, Edge 151 | 4/4 combo `lies=0`, `rejected=0`, `bold=[]` |
-| Proxy hash | Plain Chromium vs iNooJS | Trùng khớp: `799c0834` / jumbo `0453ee95` |
-| Audio sample sum | Cả 4 combo | `124.04347518575378`, `lied=false`, `noise=0` |
-| Turnstile demo | 4 bundled combo + Chrome 159 + Edge 151 | 6/6 lấy được token 816–837 ký tự, 0 page error |
-
-**Ghi chú:**
-- `math`: `Math.atan(Math.PI) = 1.2626272556789118` và `1 calculation discarded` là kết quả native của V8/Chromium hiện tại; iNooJS không sửa `Math`.
-- `proxy`: hash `0453ee95` giống hệt plain Chromium; bảng tham chiếu của CreepJS dùng dữ liệu cũ nên đánh dấu đỏ.
-- **Turnstile:** SDK không chứa logic riêng cho bất kỳ captcha nào; trang demo chỉ dùng để kiểm tra worker dưới CSP nghiêm ngặt (`worker-src blob:`, `script-src 'nonce-...'`), Trusted Types và ẩn dấu vết trong `Error.stack` / `Function.prototype.toString`.
-
-### Quy mô SDK
-
-| Thành phần | Số lượng |
-|---|---|
-| Module bảo vệ | 23 module (10 module bật ở preset `light`, 23 ở preset `full`) |
-| GPU / WebGL renderer profiles | 56 profile (AMD / Intel / NVIDIA / ARM / Qualcomm) |
-| WebGL info presets | 10 |
-| Ngôn ngữ / vùng | 72 locale / 419 region |
-| Phụ thuộc runtime | 0 (ESM thuần Node.js `>= 18`) |
+```bash
+pip install -e .
+```
 
 ---
 
 ## Hướng dẫn sử dụng
 
-### Playwright
+### 1. Tải trang HTML (Navigation) & gọi API `fetch()` (`api=True`)
 
-```js
-import { chromium } from "playwright";
-import { generateProfile, playwright as inooPlaywright } from "inoojs-fingerprint";
+```python
+from inoojs_fingerprint import create_session
 
-const profile = generateProfile({
-  platform: "windows", // "windows" | "android"
-  browser: "chrome",   // "chrome" | "edge"
-  seed: 12345,
-  language: "en-US,en;q=0.9",
-  timezone: "America/New_York",
-});
+# Tải trang HTML (Windows Chrome 150-159, Mỹ)
+with create_session(platform="windows", browser="chrome", country="US", seed=101, navigation=True) as s:
+    html = s.get("https://example.com/")
+    print(s.inoo_impersonate, s.inoo_profile["major"], html.status_code)
 
-const browser = await chromium.launch({ headless: false });
-const { context } = await inooPlaywright.createContext(browser, profile);
-const page = await context.newPage();
-
-await page.goto("https://example.com");
-await browser.close();
+# Gọi API CORS/XHR (tự bỏ Upgrade-Insecure-Requests & Sec-Fetch-User)
+with create_session(platform="windows", browser="chrome", country="DE", seed=202, api=True) as s:
+    res = s.post("https://example.com/api/data", json={"ok": True})
 ```
 
-### Patchright
+### 2. Sticky Identity + Warm-up + Lưu Cookie bền vững
 
-```js
-import { chromium } from "patchright";
-import { generateProfile, patchright as inooPatchright } from "inoojs-fingerprint";
+```python
+from inoojs_fingerprint import create_session, save_cookies, warmup
 
-const profile = generateProfile({ platform: "windows", browser: "chrome" });
-
-// Context thông thường
-const browser = await chromium.launch({ headless: false });
-const { context } = await inooPatchright.createContext(browser, profile);
-
-// Hoặc Persistent Context
-const { context: persistentCtx } = await inooPatchright.createPersistentContext(
-  chromium,
-  "./user-data",
-  profile,
-);
+# Cùng identity_key + cookie_file -> giữ nguyên danh tính và cookie thật qua nhiều lần chạy
+with create_session(
+    platform="android",
+    browser="chrome",
+    country="VN",
+    identity_key="acc-01",
+    cookie_file="cookies/acc01.json",
+    navigation=True,
+) as s:
+    if not s.cookies:
+        warmup(s, "https://example.com/")
+    r = s.get("https://example.com/profile")
+    save_cookies(s)
 ```
 
-### Puppeteer
+### 3. Truyền `proxy` / `proxies` trực tiếp cho `curl_cffi` & Async
 
-```js
-import puppeteer from "puppeteer";
-import { generateProfile, puppeteer as inooPuppeteer } from "inoojs-fingerprint";
+```python
+import asyncio
+from inoojs_fingerprint import create_async_session, get
 
-const profile = generateProfile({ platform: "windows", browser: "chrome" });
-const browser = await puppeteer.launch({ headless: false });
-const page = await browser.newPage();
+# One-shot GET kèm proxy của curl_cffi
+resp = get(
+    "https://example.com/",
+    country="GB",
+    platform="windows",
+    browser="edge",
+    navigation=True,
+    proxies={"http": "http://user:pass@127.0.0.1:8080", "https": "http://user:pass@127.0.0.1:8080"},
+)
 
-await inooPuppeteer.applyToPage(page, profile);
-// Hoặc áp dụng cho toàn bộ tab hiện tại & tab mới:
-// await inooPuppeteer.applyToBrowser(browser, profile);
+async def fetch_async() -> None:
+    async with create_async_session(country="JP", seed=7, navigation=True) as s:
+        r = await s.get("https://example.com/")
+        print(r.status_code, s.inoo_profile["timezone"])
 
-await page.goto("https://example.com");
-```
-
-### Tùy chỉnh module (`preset` & `enables`)
-
-```js
-import { ALL_ENABLES, generateProfile } from "inoojs-fingerprint";
-
-const profile = generateProfile({
-  preset: "full", // "light" (10 modules, mặc định) | "full" (23 modules)
-  platform: "android",
-  browser: "chrome",
-  enables: {
-    webrtc: false,
-    audio: false, // Tắt riêng WebRTC & Audio
-  },
-});
+asyncio.run(fetch_async())
 ```
 
 ---
 
-## Danh sách 23 Module (`ALL_ENABLES`)
+## Tham chiếu API
 
-<details>
-<summary>Xem chi tiết toàn bộ 23 module và preset mặc định</summary>
+### Profile (`inoojs_fingerprint.profile`)
 
-| Key | Preset | Nhóm | API / Prototype được hook |
-|---|---|---|---|
-| `navigator` | `light` | Identity | `Navigator.prototype`, `NavigatorUAData.prototype`, `Number.prototype.toFixed` |
-| `screen` | `light` | Display | `Screen.prototype`, `window.devicePixelRatio` / kích thước, `VisualViewport`, `ScreenOrientation` |
-| `webglParams` | `light` | GPU / 3D | `WebGLRenderingContext` & `WebGL2RenderingContext` (`getParameter`) |
-| `webgpu` | `light` | GPU / 3D | `GPU.prototype.requestAdapter`, `GPUAdapter` (`info`, `features`, `limits`) |
-| `date` | `light` | Time / Locale | `Date.prototype`, toàn bộ constructor `Intl` (locale, timezone, `resolvedOptions`) |
-| `location` | `light` | Geo | `GeolocationCoordinates.prototype` (`latitude`, `longitude`) |
-| `media` | `light` | Media Query | `window.matchMedia` (`pointer`, `hover`, `prefers-color-scheme`, `resolution`) |
-| `native` | `light` | Anti-Detect | `Function.prototype.toString`, lọc frame nội bộ của wrapper khỏi `Error.stack` |
-| `humanLike` | `light` | Automation | `Navigator.prototype.webdriver` (`false`), `Document.prototype.visibilityState` (`"visible"`) |
-| `env` | `light` | Custom | `profile.customVars`, `profile.customProtos`, touch events trên mobile |
-| `webglRender` | `full` | GPU / 3D | `WebGLRenderingContext` / `WebGL2RenderingContext` (`shaderSource`) |
-| `canvas` | `full` | Graphics | `HTMLCanvasElement` (`toDataURL`, `toBlob`), `CanvasRenderingContext2D.getImageData`, `OffscreenCanvas` |
-| `audio` | `full` | Audio | `AudioBuffer.prototype.getChannelData`, `AnalyserNode.prototype` |
-| `clientRect` | `full` | Layout | `Element.prototype.getClientRects`, `Element.prototype.getBoundingClientRect` |
-| `fonts` | `full` | Typography | `FontFaceSet.prototype.check` (`document.fonts.check`) |
-| `voice` | `full` | Speech | `SpeechSynthesis.prototype.getVoices` |
-| `webrtc` | `full` | Network | `RTCPeerConnection` / ICE servers config |
-| `worker` | `full` | Concurrency | `window.Worker`, `window.SharedWorker`, `MessageEvent.prototype.data` |
-| `iframe` | `full` | Frames | `HTMLIFrameElement.prototype`, `Document.prototype`, `Node.prototype.appendChild` |
-| `plugin` | `full` | Plugins | `Navigator.prototype.plugins` (ẩn Shockwave Flash khi `hideFlash: true`) |
-| `feature` | `full` | Compatibility | Hook tương thích feature theo engine (an toàn mặc định) |
-| `driver` | `full` | Environment | `outerWidth`/`outerHeight`, `screenX`/`screenLeft`, `originAgentCluster`, `antiDebugger` |
-| `trace` | `full` | Debug | `Array.prototype` (chỉ chạy khi đặt `functionTrace: true`) |
+| Hàm / Hằng số | Mô tả |
+|---|---|
+| `generate_profile(options=None, *, platform, browser, impersonate, country, language, timezone, location, seed, identity_key)` | Sinh `FingerprintProfile` đầy đủ và đồng bộ theo `seed` hoặc `identity_key`. |
+| `resolve_geo_profile(country, rng=None)` | Trả về `country`, `timezone` phổ biến và `language` (`Accept-Language`) từ `_COUNTRY_PROFILES` hoặc `regions.json`. |
+| `pick_impersonate(platform, browser, major=None, seed=None)` | Chọn target `curl_cffi` phù hợp (`chrome150`). |
+| `make_gpu_profile`, `resolve_webgl_info`, `resolve_screen`, `resolve_factors`, `enforce_hardware_consistency` | Các hàm thành phần sinh phần cứng, WebGL/WebGPU, màn hình và 9 hệ số nhiễu. |
+| `CHROMIUM_VERSIONS`, `IMPERSONATE_TARGETS`, `PLATFORM_DEFINITIONS`, `DATASETS`, `Rng`, `hashcode` | Bảng phiên bản, dữ liệu và PRNG 32-bit deterministic. |
 
-</details>
+### Headers (`inoojs_fingerprint.headers`)
 
----
+| Hàm | Mô tả |
+|---|---|
+| `build_headers(profile, *, high_entropy=False, navigation=False, api=False, extra_headers=None)` | Sinh HTTP headers chuẩn theo chế độ (`navigation` / `api` / `high_entropy`). |
+| `build_user_agent_metadata(profile)` | Trả về cấu trúc Client Hints metadata đầy đủ (`brands`, `fullVersionList`, `platform`, `platformVersion`, `architecture`, `model`, `mobile`, `bitness`). |
+| `is_client_hints_enabled(profile)` | Kiểm tra profile có danh sách `brands` hợp lệ hay không. |
 
-## API Reference
+### Client (`inoojs_fingerprint.client`)
 
-<details>
-<summary><code>generateProfile(options?)</code> &amp; các hàm export chính</summary>
+| Hàm | Mô tả |
+|---|---|
+| `get_session_options(...)` | Trả về dict kwargs (`impersonate`, `headers`, `cookies`, cộng toàn bộ `**session_kwargs`) để tự khởi tạo `curl_cffi`. |
+| `create_session(...)` | Khởi tạo `curl_cffi.requests.Session` có gắn `.inoo_profile`, `.inoo_impersonate`, `.inoo_cookie_file`. |
+| `create_async_session(...)` | Khởi tạo `curl_cffi.requests.AsyncSession` có gắn `.inoo_profile`, `.inoo_impersonate`, `.inoo_cookie_file`. |
+| `request(method, url, ...)` / `get(url, ...)` / `post(url, ...)` | Helper gửi một request nhanh bằng `create_session`. |
 
-| Tham số | Kiểu | Mặc định | Mô tả |
-|---|---|---|---|
-| `preset` | `"light" \| "full"` | `"light"` | `"light"` bật 10 module cốt lõi; `"full"` bật cả 23 module. |
-| `platform` | `"windows" \| "android"` | `"windows"` | Hệ điều hành mục tiêu. |
-| `browser` | `"chrome" \| "edge"` | `"chrome"` | Trình duyệt mục tiêu. |
-| `seed` | `number` | Random 32-bit | Seed cố định giúp tái tạo profile giống hệt nhau. |
-| `language` | `string` | `"en-US,en;q=0.9"` | Chuỗi `Accept-Language` và `navigator.languages`. |
-| `timezone` | `string` | `"America/New_York"` | Múi giờ IANA (vd: `"Asia/Ho_Chi_Minh"`). |
-| `timezoneAuto` | `boolean` | `false` | `true` để giữ múi giờ thật của máy. |
-| `location` | `{ lat: number, lng: number }` | `{ lat: 0, lng: 0 }` | Tọa độ GPS giả lập (áp dụng khi khác `0, 0`). |
-| `screen` | `object` | Auto | `{ width, height, dpr, colorDepth, pixelDepth, maxTouchPoints, noise, scheme }`. |
-| `webglInfo` | `object \| "auto"` | `"auto"` | Tự chọn GPU khớp OS hoặc truyền `{ UNMASKED_VENDOR_WEBGL, UNMASKED_RENDERER_WEBGL }`. |
-| `memoryCapacity` | `number \| "auto"` | `"auto"` | RAM (`4` hoặc `8` GB). |
-| `processors` | `number \| "auto"` | `"auto"` | Số luồng CPU (`6`, `8`, `10`, `12`, `16`). |
-| `enables` | `Record<string, boolean>` | Theo `preset` | Ghi đè bật/tắt từng module trong `ALL_ENABLES`. |
-| `humanLike` | `boolean` | `true` | Ẩn `navigator.webdriver` và giữ `visibilityState = "visible"`. |
-| `antiDebugger` | `boolean` | `false` | Bỏ `debugger` trong `setInterval`. |
-| `disableWorker` | `boolean` | `false` | Chặn `addEventListener` trên Worker. |
-| `functionTrace` | `boolean` | `false` | Bật/tắt trace `Array.prototype`. |
-| `hideFlash` | `boolean` | `true` | Ẩn Shockwave Flash khỏi `navigator.plugins`. |
+### Cookies (`inoojs_fingerprint.cookies`)
 
-**Exports khác:**
-- `buildHeaders(profile)` · `buildUserAgentMetadata(profile)` · `buildInitScript(profile, options?)` · `makeKeyId(key, seed?, date?)`
-- `logoPath` (đường dẫn tới [`icon/logo.png`](./icon/logo.png))
-- `playwright` (`getContextOptions`, `applyToContext`, `createContext`)
-- `patchright` (`createContext`, `createPersistentContext`)
-- `puppeteer` (`applyToPage`, `applyToBrowser`)
-
-</details>
+| Hàm | Mô tả |
+|---|---|
+| `save_cookies(session_or_jar, path=None, *, fmt=None, ignore_expired=True)` | Lưu `CookieJar` ra file JSON (mặc định) hoặc Netscape `.txt`, tự bỏ cookie hết hạn. |
+| `load_cookies(path, *, fmt=None, ignore_expired=True)` | Đọc file cookie (JSON / Netscape `.txt`) thành `http.cookiejar.CookieJar`. |
+| `apply_cookies(session, path, *, fmt=None, ignore_expired=True)` | Nạp cookie từ file vào `session.cookies.jar` đang mở. |
+| `warmup(session, url, *, cookie_file=None, **kwargs)` / `warmup_async(...)` | Gọi `GET` lấy `Set-Cookie` thật từ server và tự lưu xuống `cookie_file`. |
 
 ---
 
-## License
+## Cấu trúc `FingerprintProfile`
 
-Phát hành theo giấy phép **[MIT](./LICENSE)**.
+| Nhóm trường | Các key chính |
+|---|---|
+| **Định danh & Network** | `id`, `name`, `seed`, `factorSeed`, `identityKey` (nguồn seed), `impersonate`, `country` |
+| **Browser & UA-CH** | `os`, `deviceType`, `browser`, `major`, `userAgent`, `uaFullVersion`, `uaInfo`, `brands`, `fullVersionList`, `platform`, `platformVersion`, `arch`, `bitness`, `mobile`, `model` |
+| **Geo & Locale** | `language`, `timezone`, `timezoneAuto`, `location` |
+| **Phần cứng & Nhiễu** | `webglInfo`, `gpuProfile`, `screen`, `viewport`, `memoryCapacity`, `processors`, `factors` (`audio`, `canvas`, `fonts`, `plugins`, `webgl`, `webglParams`, `webgpu`, `voice`, `clientRect`) |
