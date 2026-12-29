@@ -1,8 +1,8 @@
 <p align="center">
-  <img src="./icon/logo.png" alt="iNooJS Logo" width="96" />
+  <img src="./icon/logo.png" alt="iNooSDK Logo" width="96" />
 </p>
 
-<h1 align="center">iNooJS Fingerprint SDK</h1>
+<h1 align="center">iNooSDK</h1>
 
 <p align="center">
   <strong>Deterministic Python HTTP &amp; Hardware Fingerprint Generator for <code>curl_cffi</code></strong><br />
@@ -22,7 +22,7 @@
 
 `curl_cffi` provides low-level **TLS / JA3 / JA4 / HTTP2** impersonation, but its built-in targets use static header presets (e.g., macOS Chrome, no modern Edge, and document-navigation defaults even for API requests).
 
-**iNooJS Fingerprint SDK** layers a deterministic identity and header synchronization engine on top of `curl_cffi`:
+**iNooSDK** layers a deterministic identity and header synchronization engine on top of `curl_cffi`:
 
 - **Chromium 150–159 + Official GREASE Algorithm**: Generates `User-Agent`, `Sec-Ch-Ua`, brand permutations, and GREASE pairs using Chromium's exact `GenerateBrandVersionList` formula for each major version.
 - **Cross-Platform Coherence**: Supports `windows` (`chrome` / `edge`) and `android` (`chrome` with `sec-ch-ua-mobile: ?1`, `Linux; Android 10; K`, and real device `model` names).
@@ -36,13 +36,13 @@
 ## Project Structure
 
 ```text
-iNooJS/
+iNooSDK/
 ├─ pyproject.toml                  # Package configuration (Python >= 3.10, curl_cffi >= 0.10.0)
 ├─ LICENSE
 ├─ README.md
 ├─ icon/
 │  └─ logo.png
-└─ inoojs_fingerprint/
+└─ inoosdk/
    ├─ __init__.py                  # Public API exports
    ├─ profile.py                   # 32-bit PRNG, Chromium GREASE, Geo sync, GPU/Screen/Factors
    ├─ headers.py                   # build_headers (default / navigation / api / high_entropy) & metadata
@@ -89,7 +89,7 @@ pip install "git+https://github.com/inoolonely/iNooJS.git"
 ### 1. HTML Navigation & Clean API `fetch()` Requests
 
 ```python
-from inoojs_fingerprint import create_session
+from inoosdk import create_session
 
 # Document navigation (Windows Chrome 150-159, US)
 with create_session(platform="windows", browser="chrome", country="US", seed=101, navigation=True) as s:
@@ -104,7 +104,7 @@ with create_session(platform="windows", browser="chrome", country="DE", seed=202
 ### 2. Sticky Identity & Country Geo Sync
 
 ```python
-from inoojs_fingerprint import create_session
+from inoosdk import create_session
 
 # Same identity_key reproduces the exact same fingerprint across runs
 with create_session(
@@ -122,7 +122,7 @@ with create_session(
 
 ```python
 import asyncio
-from inoojs_fingerprint import create_async_session, get
+from inoosdk import create_async_session, get
 
 # One-shot GET with curl_cffi proxies passthrough
 res = get(
@@ -146,7 +146,7 @@ asyncio.run(fetch_async())
 
 ## API Reference
 
-### Profile (`inoojs_fingerprint.profile`)
+### Profile (`inoosdk.profile`)
 
 | Symbol | Description |
 |---|---|
@@ -156,7 +156,7 @@ asyncio.run(fetch_async())
 | `make_gpu_profile`, `resolve_webgl_info`, `resolve_screen`, `resolve_factors`, `enforce_hardware_consistency` | Composable hardware, WebGL/WebGPU, screen, and 9-factor noise generators. |
 | `CHROMIUM_VERSIONS`, `IMPERSONATE_TARGETS`, `PLATFORM_DEFINITIONS`, `DATASETS`, `Rng`, `hashcode` | Version tables, datasets, and 32-bit deterministic PRNG utilities. |
 
-### Headers (`inoojs_fingerprint.headers`)
+### Headers (`inoosdk.headers`)
 
 | Symbol | Description |
 |---|---|
@@ -164,7 +164,7 @@ asyncio.run(fetch_async())
 | `build_user_agent_metadata(profile)` | Returns structured Client Hints metadata (`brands`, `fullVersionList`, `platform`, `platformVersion`, `architecture`, `model`, `mobile`, `bitness`). |
 | `is_client_hints_enabled(profile)` | Checks whether `profile` includes valid Client Hints `brands`. |
 
-### Client (`inoojs_fingerprint.client`)
+### Client (`inoosdk.client`)
 
 | Symbol | Description |
 |---|---|

@@ -3,18 +3,18 @@ requires = ["setuptools>=68.0"]
 build-backend = "setuptools.build_meta"
 
 [project]
-name = "inoojs-fingerprint"
+name = "inoosdk"
 version = "2.0.0"
 description = "Full-featured Python HTTP & hardware fingerprint generator for curl_cffi requests."
 readme = "README.md"
 requires-python = ">=3.10"
 license = { text = "MIT" }
-keywords = ["fingerprint", "curl_cffi", "http", "tls", "client-hints", "inoojs"]
+keywords = ["fingerprint", "curl_cffi", "http", "tls", "client-hints", "inoosdk"]
 dependencies = ["curl_cffi>=0.10.0"]
 
 [tool.setuptools.packages.find]
 where = ["."]
-include = ["inoojs_fingerprint*"]
+include = ["inoosdk*"]
 
 [tool.setuptools.package-data]
-inoojs_fingerprint = ["data/*.json"]
+inoosdk = ["data/*.json"]

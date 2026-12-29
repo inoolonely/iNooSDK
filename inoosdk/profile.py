@@ -846,8 +846,8 @@ def build_profile_payload(opts: dict[str, Any]) -> dict[str, Any]:
 
     browser_name = (ua_info.get("browser") or {}).get("name") or "Chrome"
     return {
-        "id": profile.get("id") or f"inoojs-{profile['seed']}",
-        "name": profile.get("name") or f"iNooJS ({platform} / {browser_name})",
+        "id": profile.get("id") or f"inoosdk-{profile['seed']}",
+        "name": profile.get("name") or f"iNooSDK ({platform} / {browser_name})",
         "seed": profile["seed"],
         "factorSeed": profile["factorSeed"],
         "impersonate": opts["impersonate"],
