@@ -8,7 +8,6 @@ from .client import (
     post,
     request,
 )
-from .cookies import apply_cookies, load_cookies, save_cookies, warmup, warmup_async
 from .headers import build_headers, build_user_agent_metadata, is_client_hints_enabled
 from .profile import (
     CHROMIUM_VERSIONS,
@@ -57,9 +56,4 @@ __all__ = [
     "request",
     "get",
     "post",
-    "save_cookies",
-    "load_cookies",
-    "apply_cookies",
-    "warmup",
-    "warmup_async",
 ]

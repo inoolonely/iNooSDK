@@ -1,9 +1,7 @@
 from __future__ import annotations
 
-from pathlib import Path
 from typing import Any
 
-from .cookies import load_cookies
 from .headers import build_headers
 from .profile import generate_profile
 
@@ -52,7 +50,6 @@ def get_session_options(
     timezone: str | None = None,
     seed: int | None = None,
     identity_key: str | None = None,
-    cookie_file: str | Path | None = None,
     high_entropy: bool = False,
     navigation: bool = False,
     api: bool = False,
@@ -77,16 +74,11 @@ def get_session_options(
         api=api,
         extra_headers=headers,
     )
-    opts: dict[str, Any] = {
+    return {
         "impersonate": profile["impersonate"],
         "headers": req_headers,
         **session_kwargs,
     }
-    if cookie_file and "cookies" not in opts:
-        cookie_path = Path(cookie_file)
-        if cookie_path.is_file():
-            opts["cookies"] = load_cookies(cookie_path)
-    return opts
 
 
 def create_session(
@@ -100,7 +92,6 @@ def create_session(
     timezone: str | None = None,
     seed: int | None = None,
     identity_key: str | None = None,
-    cookie_file: str | Path | None = None,
     high_entropy: bool = False,
     navigation: bool = False,
     api: bool = False,
@@ -122,7 +113,6 @@ def create_session(
     )
     opts = get_session_options(
         profile,
-        cookie_file=cookie_file,
         high_entropy=high_entropy,
         navigation=navigation,
         api=api,
@@ -132,7 +122,6 @@ def create_session(
     session = Session(**opts)
     session.inoo_profile = profile
     session.inoo_impersonate = profile["impersonate"]
-    session.inoo_cookie_file = Path(cookie_file) if cookie_file else None
     return session
 
 
@@ -147,7 +136,6 @@ def create_async_session(
     timezone: str | None = None,
     seed: int | None = None,
     identity_key: str | None = None,
-    cookie_file: str | Path | None = None,
     high_entropy: bool = False,
     navigation: bool = False,
     api: bool = False,
@@ -169,7 +157,6 @@ def create_async_session(
     )
     opts = get_session_options(
         profile,
-        cookie_file=cookie_file,
         high_entropy=high_entropy,
         navigation=navigation,
         api=api,
@@ -179,7 +166,6 @@ def create_async_session(
     session = AsyncSession(**opts)
     session.inoo_profile = profile
     session.inoo_impersonate = profile["impersonate"]
-    session.inoo_cookie_file = Path(cookie_file) if cookie_file else None
     return session
 
 

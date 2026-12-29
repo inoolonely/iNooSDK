@@ -5,8 +5,8 @@
 <h1 align="center">iNooJS Fingerprint SDK</h1>
 
 <p align="center">
-  <strong>Python HTTP &amp; Hardware Fingerprint Generator cho <code>curl_cffi</code></strong><br />
-  Đồng bộ <strong>TLS / HTTP2 (<code>impersonate</code>) · Client Hints (GREASE) · Geo/Timezone/Language · Cookie Jar</strong> — thuần HTTP request, không cần trình duyệt.
+  <strong>Deterministic Python HTTP &amp; Hardware Fingerprint Generator for <code>curl_cffi</code></strong><br />
+  Synchronizes <strong>TLS / HTTP2 (<code>impersonate</code>) · Client Hints (Chromium GREASE) · Geo / Timezone / Locale · Hardware Profiles</strong> — pure HTTP requests, zero browser overhead.
 </p>
 
 <p align="center">
@@ -18,118 +18,118 @@
 
 ---
 
-## Tổng quan & Giá trị bổ trợ trên `curl_cffi`
+## Overview
 
-`curl_cffi` xử lý tốt tầng **TLS / JA3 / JA4 / HTTP2**, nhưng khi chạy đơn lẻ vẫn bị cố định một vài bộ header mặc định (macOS Chrome, không có Edge mới, thiếu đồng bộ quốc gia/thiết bị, luôn chèn header tải trang HTML ngay cả khi gọi API).
+`curl_cffi` provides low-level **TLS / JA3 / JA4 / HTTP2** impersonation, but its built-in targets use static header presets (e.g., macOS Chrome, no modern Edge, and document-navigation defaults even for API requests).
 
-**iNooJS Fingerprint SDK** bổ sung lớp sinh và đồng bộ danh tính đầy đủ lên trên `curl_cffi`:
+**iNooJS Fingerprint SDK** layers a deterministic identity and header synchronization engine on top of `curl_cffi`:
 
-- **Chromium 150–159 + Thuật toán GREASE chuẩn C++**: Tự sinh `User-Agent`, `Sec-Ch-Ua`, thứ tự brand và cặp GREASE theo đúng công thức `GenerateBrandVersionList` của Chromium cho từng major version.
-- **Đa nền tảng nhất quán**: Hỗ trợ `windows` (`chrome` / `edge`) và `android` (`chrome` với `sec-ch-ua-mobile: ?1`, `Linux; Android 10; K`, `model` thiết bị thật).
-- **Tách rõ Navigation vs API `fetch()`**: Chế độ `navigation=True` cho tải trang HTML; chế độ `api=True` tự đặt `Accept: */*`, `Sec-Fetch-Mode: cors`, `Sec-Fetch-Dest: empty` và gỡ bỏ `Upgrade-Insecure-Requests` / `Sec-Fetch-User`.
-- **Geo ↔ Locale ↔ Timezone Sync**: Truyền `country="VN" | "US" | "DE" | "JP" | ...` để tự khớp `Accept-Language` và múi giờ phổ biến nhất (tránh timezone hiếm), hoặc tra cứu 246 vùng từ `regions.json`.
-- **Sticky Identity (`seed` / `identity_key`)**: Cùng một `identity_key` (ví dụ `account_id`) luôn tái tạo chính xác cùng một bộ profile phần cứng, header và `impersonate`.
-- **Quản lý Cookie RFC 6265**: Lưu/nạp `CookieJar` dạng JSON (tương thích Cookie-Editor) hoặc Netscape `cookies.txt`, tự lọc cookie hết hạn và hỗ trợ `warmup()` lấy `Set-Cookie` thật từ server.
-- **Hồ sơ phần cứng đầy đủ**: Sinh sẵn `webglInfo`, `gpuProfile` (WebGPU limits), `screen`/`viewport`, `processors`, `memoryCapacity` và 9 hệ số nhiễu deterministic (`factors`) để dùng cho các payload/telemetry cần thông số thiết bị.
+- **Chromium 150–159 + Official GREASE Algorithm**: Generates `User-Agent`, `Sec-Ch-Ua`, brand permutations, and GREASE pairs using Chromium's exact `GenerateBrandVersionList` formula for each major version.
+- **Cross-Platform Coherence**: Supports `windows` (`chrome` / `edge`) and `android` (`chrome` with `sec-ch-ua-mobile: ?1`, `Linux; Android 10; K`, and real device `model` names).
+- **Clean Navigation vs. API `fetch()` Modes**: Use `navigation=True` for document page loads, or `api=True` for CORS/XHR requests (`Accept: */*`, `Sec-Fetch-Mode: cors`, `Sec-Fetch-Dest: empty`, stripping `Upgrade-Insecure-Requests` and `Sec-Fetch-User`).
+- **Geo / Timezone / Locale Alignment**: Pass `country="US" | "GB" | "DE" | "VN" | "JP" | ...` to align `Accept-Language` with mainstream population timezones (avoiding rare exclave timezones) or resolve across 246 regions in `regions.json`.
+- **Sticky Identity (`seed` / `identity_key`)**: Passing the same `seed` or `identity_key` (e.g., an account ID) deterministically reproduces the exact same browser version, headers, and hardware profile across runs.
+- **Complete Hardware & Noise Profile**: Generates consistent `webglInfo`, `gpuProfile` (WebGPU limits), `screen`/`viewport`, `processors`, `memoryCapacity`, and 9 deterministic noise factors (`factors`) ready for device telemetry payloads.
 
 ---
 
-## Cấu trúc thư mục
+## Project Structure
 
 ```text
 iNooJS/
-├─ pyproject.toml                  # Cấu hình package (Python >= 3.10, curl_cffi >= 0.10.0)
+├─ pyproject.toml                  # Package configuration (Python >= 3.10, curl_cffi >= 0.10.0)
 ├─ LICENSE
 ├─ README.md
 ├─ icon/
 │  └─ logo.png
-├─ inoojs_fingerprint/
-│  ├─ __init__.py                  # Public API exports
-│  ├─ profile.py                   # PRNG 32-bit, Chromium GREASE, Geo sync, GPU/Screen/Factors
-│  ├─ headers.py                   # build_headers (default / navigation / api / high_entropy) & metadata
-│  ├─ cookies.py                   # save_cookies, load_cookies, apply_cookies, warmup / warmup_async
-│  ├─ client.py                    # create_session, create_async_session, get_session_options, get/post
-│  └─ data/
-│     ├─ devices.json              # Danh sách model Android & cấu hình thiết bị
-│     ├─ gpus.json                 # Tập GPU Desktop & Mobile
-│     ├─ webglInfos.json           # WebGL capability presets
-│     └─ regions.json              # Map Region -> danh sách IANA Timezone (246 vùng)
+└─ inoojs_fingerprint/
+   ├─ __init__.py                  # Public API exports
+   ├─ profile.py                   # 32-bit PRNG, Chromium GREASE, Geo sync, GPU/Screen/Factors
+   ├─ headers.py                   # build_headers (default / navigation / api / high_entropy) & metadata
+   ├─ client.py                    # create_session, create_async_session, get_session_options, get/post
+   └─ data/
+      ├─ devices.json              # Android device models & platform definitions
+      ├─ gpus.json                 # Desktop & mobile GPU renderer pools
+      ├─ webglInfos.json           # WebGL capability presets
+      └─ regions.json              # Region -> IANA timezones map (246 regions)
 ```
 
 ---
 
-## Kiến trúc đồng bộ
+## Architecture
 
 ```mermaid
 flowchart LR
     Opts["Options (platform, browser, country, seed / identity_key)"] --> Profile["profile.py + data/*.json"]
     Profile --> Payload["FingerprintProfile (UA, Brands, GPU, Screen, TZ, Factors)"]
     Payload --> Headers["headers.py (Client Hints + Navigation / API CORS)"]
-    Cookies["cookies.py (JSON / cookies.txt + warmup)"] --> Client["client.py (curl_cffi Session / AsyncSession)"]
-    Headers --> Client
+    Headers --> Client["client.py (curl_cffi Session / AsyncSession)"]
     Payload --> Client
     Client --> Net["HTTP/2 + TLS (impersonate=chrome150) + Proxies passthrough"]
 ```
 
 ---
 
-## Cài đặt
+## Installation
 
 ```bash
 pip install -e .
 ```
 
+Or install directly from GitHub:
+
+```bash
+pip install "git+https://github.com/inoolonely/iNooJS.git"
+```
+
 ---
 
-## Hướng dẫn sử dụng
+## Quick Start
 
-### 1. Tải trang HTML (Navigation) & gọi API `fetch()` (`api=True`)
+### 1. HTML Navigation & Clean API `fetch()` Requests
 
 ```python
 from inoojs_fingerprint import create_session
 
-# Tải trang HTML (Windows Chrome 150-159, Mỹ)
+# Document navigation (Windows Chrome 150-159, US)
 with create_session(platform="windows", browser="chrome", country="US", seed=101, navigation=True) as s:
-    html = s.get("https://example.com/")
-    print(s.inoo_impersonate, s.inoo_profile["major"], html.status_code)
+    res = s.get("https://example.com/")
+    print(s.inoo_impersonate, s.inoo_profile["major"], res.status_code)
 
-# Gọi API CORS/XHR (tự bỏ Upgrade-Insecure-Requests & Sec-Fetch-User)
+# Clean CORS/XHR API request (strips Upgrade-Insecure-Requests & Sec-Fetch-User)
 with create_session(platform="windows", browser="chrome", country="DE", seed=202, api=True) as s:
     res = s.post("https://example.com/api/data", json={"ok": True})
 ```
 
-### 2. Sticky Identity + Warm-up + Lưu Cookie bền vững
+### 2. Sticky Identity & Country Geo Sync
 
 ```python
-from inoojs_fingerprint import create_session, save_cookies, warmup
+from inoojs_fingerprint import create_session
 
-# Cùng identity_key + cookie_file -> giữ nguyên danh tính và cookie thật qua nhiều lần chạy
+# Same identity_key reproduces the exact same fingerprint across runs
 with create_session(
     platform="android",
     browser="chrome",
     country="VN",
-    identity_key="acc-01",
-    cookie_file="cookies/acc01.json",
+    identity_key="account-01",
     navigation=True,
 ) as s:
-    if not s.cookies:
-        warmup(s, "https://example.com/")
-    r = s.get("https://example.com/profile")
-    save_cookies(s)
+    print(s.inoo_profile["userAgent"], s.inoo_profile["model"], s.inoo_profile["timezone"])
+    res = s.get("https://example.com/")
 ```
 
-### 3. Truyền `proxy` / `proxies` trực tiếp cho `curl_cffi` & Async
+### 3. Passing `proxies` to `curl_cffi` & Async Usage
 
 ```python
 import asyncio
 from inoojs_fingerprint import create_async_session, get
 
-# One-shot GET kèm proxy của curl_cffi
-resp = get(
+# One-shot GET with curl_cffi proxies passthrough
+res = get(
     "https://example.com/",
-    country="GB",
     platform="windows",
     browser="edge",
+    country="GB",
     navigation=True,
     proxies={"http": "http://user:pass@127.0.0.1:8080", "https": "http://user:pass@127.0.0.1:8080"},
 )
@@ -144,51 +144,48 @@ asyncio.run(fetch_async())
 
 ---
 
-## Tham chiếu API
+## API Reference
 
 ### Profile (`inoojs_fingerprint.profile`)
 
-| Hàm / Hằng số | Mô tả |
+| Symbol | Description |
 |---|---|
-| `generate_profile(options=None, *, platform, browser, impersonate, country, language, timezone, location, seed, identity_key)` | Sinh `FingerprintProfile` đầy đủ và đồng bộ theo `seed` hoặc `identity_key`. |
-| `resolve_geo_profile(country, rng=None)` | Trả về `country`, `timezone` phổ biến và `language` (`Accept-Language`) từ `_COUNTRY_PROFILES` hoặc `regions.json`. |
-| `pick_impersonate(platform, browser, major=None, seed=None)` | Chọn target `curl_cffi` phù hợp (`chrome150`). |
-| `make_gpu_profile`, `resolve_webgl_info`, `resolve_screen`, `resolve_factors`, `enforce_hardware_consistency` | Các hàm thành phần sinh phần cứng, WebGL/WebGPU, màn hình và 9 hệ số nhiễu. |
-| `CHROMIUM_VERSIONS`, `IMPERSONATE_TARGETS`, `PLATFORM_DEFINITIONS`, `DATASETS`, `Rng`, `hashcode` | Bảng phiên bản, dữ liệu và PRNG 32-bit deterministic. |
+| `generate_profile(options=None, *, platform, browser, impersonate, country, language, timezone, location, seed, identity_key)` | Generates a deterministic `FingerprintProfile` synchronized with `curl_cffi`. |
+| `resolve_geo_profile(country, rng=None)` | Resolves `country`, mainstream `timezone`, and `language` (`Accept-Language`). |
+| `pick_impersonate(platform, browser, major=None, seed=None)` | Selects the matching `curl_cffi` impersonation target (`chrome150`). |
+| `make_gpu_profile`, `resolve_webgl_info`, `resolve_screen`, `resolve_factors`, `enforce_hardware_consistency` | Composable hardware, WebGL/WebGPU, screen, and 9-factor noise generators. |
+| `CHROMIUM_VERSIONS`, `IMPERSONATE_TARGETS`, `PLATFORM_DEFINITIONS`, `DATASETS`, `Rng`, `hashcode` | Version tables, datasets, and 32-bit deterministic PRNG utilities. |
 
 ### Headers (`inoojs_fingerprint.headers`)
 
-| Hàm | Mô tả |
+| Symbol | Description |
 |---|---|
-| `build_headers(profile, *, high_entropy=False, navigation=False, api=False, extra_headers=None)` | Sinh HTTP headers chuẩn theo chế độ (`navigation` / `api` / `high_entropy`). |
-| `build_user_agent_metadata(profile)` | Trả về cấu trúc Client Hints metadata đầy đủ (`brands`, `fullVersionList`, `platform`, `platformVersion`, `architecture`, `model`, `mobile`, `bitness`). |
-| `is_client_hints_enabled(profile)` | Kiểm tra profile có danh sách `brands` hợp lệ hay không. |
+| `build_headers(profile, *, high_entropy=False, navigation=False, api=False, extra_headers=None)` | Builds browser-accurate HTTP headers (`navigation`, `api`, or `high_entropy` Client Hints). |
+| `build_user_agent_metadata(profile)` | Returns structured Client Hints metadata (`brands`, `fullVersionList`, `platform`, `platformVersion`, `architecture`, `model`, `mobile`, `bitness`). |
+| `is_client_hints_enabled(profile)` | Checks whether `profile` includes valid Client Hints `brands`. |
 
 ### Client (`inoojs_fingerprint.client`)
 
-| Hàm | Mô tả |
+| Symbol | Description |
 |---|---|
-| `get_session_options(...)` | Trả về dict kwargs (`impersonate`, `headers`, `cookies`, cộng toàn bộ `**session_kwargs`) để tự khởi tạo `curl_cffi`. |
-| `create_session(...)` | Khởi tạo `curl_cffi.requests.Session` có gắn `.inoo_profile`, `.inoo_impersonate`, `.inoo_cookie_file`. |
-| `create_async_session(...)` | Khởi tạo `curl_cffi.requests.AsyncSession` có gắn `.inoo_profile`, `.inoo_impersonate`, `.inoo_cookie_file`. |
-| `request(method, url, ...)` / `get(url, ...)` / `post(url, ...)` | Helper gửi một request nhanh bằng `create_session`. |
-
-### Cookies (`inoojs_fingerprint.cookies`)
-
-| Hàm | Mô tả |
-|---|---|
-| `save_cookies(session_or_jar, path=None, *, fmt=None, ignore_expired=True)` | Lưu `CookieJar` ra file JSON (mặc định) hoặc Netscape `.txt`, tự bỏ cookie hết hạn. |
-| `load_cookies(path, *, fmt=None, ignore_expired=True)` | Đọc file cookie (JSON / Netscape `.txt`) thành `http.cookiejar.CookieJar`. |
-| `apply_cookies(session, path, *, fmt=None, ignore_expired=True)` | Nạp cookie từ file vào `session.cookies.jar` đang mở. |
-| `warmup(session, url, *, cookie_file=None, **kwargs)` / `warmup_async(...)` | Gọi `GET` lấy `Set-Cookie` thật từ server và tự lưu xuống `cookie_file`. |
+| `get_session_options(...)` | Returns `{"impersonate", "headers", **session_kwargs}` for manual `curl_cffi` instantiation. |
+| `create_session(...)` | Returns a `curl_cffi.requests.Session` with `.inoo_profile` and `.inoo_impersonate` attached. |
+| `create_async_session(...)` | Returns a `curl_cffi.requests.AsyncSession` with `.inoo_profile` and `.inoo_impersonate` attached. |
+| `request(method, url, ...)` / `get(url, ...)` / `post(url, ...)` | One-shot request helpers backed by `create_session`. |
 
 ---
 
-## Cấu trúc `FingerprintProfile`
+## `FingerprintProfile` Schema
 
-| Nhóm trường | Các key chính |
+| Group | Keys |
 |---|---|
-| **Định danh & Network** | `id`, `name`, `seed`, `factorSeed`, `identityKey` (nguồn seed), `impersonate`, `country` |
+| **Identity & Network** | `id`, `name`, `seed`, `factorSeed`, `impersonate`, `country` |
 | **Browser & UA-CH** | `os`, `deviceType`, `browser`, `major`, `userAgent`, `uaFullVersion`, `uaInfo`, `brands`, `fullVersionList`, `platform`, `platformVersion`, `arch`, `bitness`, `mobile`, `model` |
 | **Geo & Locale** | `language`, `timezone`, `timezoneAuto`, `location` |
-| **Phần cứng & Nhiễu** | `webglInfo`, `gpuProfile`, `screen`, `viewport`, `memoryCapacity`, `processors`, `factors` (`audio`, `canvas`, `fonts`, `plugins`, `webgl`, `webglParams`, `webgpu`, `voice`, `clientRect`) |
+| **Hardware & Noise** | `webglInfo`, `gpuProfile`, `screen`, `viewport`, `memoryCapacity`, `processors`, `factors` (`audio`, `canvas`, `fonts`, `plugins`, `webgl`, `webglParams`, `webgpu`, `voice`, `clientRect`) |
+
+---
+
+## License
+
+[MIT](./LICENSE)
